@@ -72,9 +72,15 @@ class Device(DeviceBase, ProtobufProps):
     pogo_voltage = pb_field(pb.pogopin_1_display_info.usb_vol, _magnitude)
     pogo_current = pb_field(pb.pogopin_1_display_info.usb_amp, _magnitude)
 
-    async def _set_port_enabled(self, field: str, enabled: bool) -> None:
+    # USB-C 4 and USB-A share one switched output stage: USB-A only delivers
+    # power while both port flags are enabled, and the device's own UI toggles
+    # them together. Writing both flags keeps the two switches consistent.
+    _SHARED_C4_USB_A = ("cfg_typec4_port_enable", "cfg_usb1_port_enable")
+
+    async def _set_port_enabled(self, *fields: str, enabled: bool) -> None:
         config = dev_apl_comm_pb2.ConfigWrite()
-        setattr(config, field, 1 if enabled else 2)
+        for field in fields:
+            setattr(config, field, 1 if enabled else 2)
         packet = Packet(
             0x20,
             0x02,
@@ -93,7 +99,7 @@ class Device(DeviceBase, ProtobufProps):
         translation_placeholders={"name": "USB-C 1"},
     )
     async def enable_usb_c1_port_enabled(self, enabled: bool) -> None:
-        await self._set_port_enabled("cfg_typec1_port_enable", enabled)
+        await self._set_port_enabled("cfg_typec1_port_enable", enabled=enabled)
 
     @controls.switch(
         usb_c2_port_enabled,
@@ -101,7 +107,7 @@ class Device(DeviceBase, ProtobufProps):
         translation_placeholders={"name": "USB-C 2"},
     )
     async def enable_usb_c2_port_enabled(self, enabled: bool) -> None:
-        await self._set_port_enabled("cfg_typec2_port_enable", enabled)
+        await self._set_port_enabled("cfg_typec2_port_enable", enabled=enabled)
 
     @controls.switch(
         usb_c3_port_enabled,
@@ -109,7 +115,7 @@ class Device(DeviceBase, ProtobufProps):
         translation_placeholders={"name": "USB-C 3"},
     )
     async def enable_usb_c3_port_enabled(self, enabled: bool) -> None:
-        await self._set_port_enabled("cfg_typec3_port_enable", enabled)
+        await self._set_port_enabled("cfg_typec3_port_enable", enabled=enabled)
 
     @controls.switch(
         usb_c4_port_enabled,
@@ -117,7 +123,7 @@ class Device(DeviceBase, ProtobufProps):
         translation_placeholders={"name": "USB-C 4"},
     )
     async def enable_usb_c4_port_enabled(self, enabled: bool) -> None:
-        await self._set_port_enabled("cfg_typec4_port_enable", enabled)
+        await self._set_port_enabled(*self._SHARED_C4_USB_A, enabled=enabled)
 
     @controls.switch(
         usb_a1_port_enabled,
@@ -125,7 +131,7 @@ class Device(DeviceBase, ProtobufProps):
         translation_placeholders={"name": "USB-A 1"},
     )
     async def enable_usb_a1_port_enabled(self, enabled: bool) -> None:
-        await self._set_port_enabled("cfg_usb1_port_enable", enabled)
+        await self._set_port_enabled(*self._SHARED_C4_USB_A, enabled=enabled)
 
     @controls.switch(
         pogo_port_enabled,
@@ -133,7 +139,7 @@ class Device(DeviceBase, ProtobufProps):
         translation_placeholders={"name": "Pogo"},
     )
     async def enable_pogo_port_enabled(self, enabled: bool) -> None:
-        await self._set_port_enabled("cfg_pogopin_port_enable", enabled)
+        await self._set_port_enabled("cfg_pogopin_port_enable", enabled=enabled)
 
     def __init__(
         self, ble_dev: BLEDevice, adv_data: AdvertisementData, sn: str

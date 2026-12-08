@@ -126,19 +126,25 @@ def test_rapid_pro_320_registers_all_six_port_controls(device):
 
 
 @pytest.mark.parametrize(
-    ("method_name", "config_field"),
+    ("method_name", "config_fields"),
     [
-        ("enable_usb_c1_port_enabled", "cfg_typec1_port_enable"),
-        ("enable_usb_c2_port_enabled", "cfg_typec2_port_enable"),
-        ("enable_usb_c3_port_enabled", "cfg_typec3_port_enable"),
-        ("enable_usb_c4_port_enabled", "cfg_typec4_port_enable"),
-        ("enable_usb_a1_port_enabled", "cfg_usb1_port_enable"),
-        ("enable_pogo_port_enabled", "cfg_pogopin_port_enable"),
+        ("enable_usb_c1_port_enabled", ("cfg_typec1_port_enable",)),
+        ("enable_usb_c2_port_enabled", ("cfg_typec2_port_enable",)),
+        ("enable_usb_c3_port_enabled", ("cfg_typec3_port_enable",)),
+        (
+            "enable_usb_c4_port_enabled",
+            ("cfg_typec4_port_enable", "cfg_usb1_port_enable"),
+        ),
+        (
+            "enable_usb_a1_port_enabled",
+            ("cfg_typec4_port_enable", "cfg_usb1_port_enable"),
+        ),
+        ("enable_pogo_port_enabled", ("cfg_pogopin_port_enable",)),
     ],
 )
 @pytest.mark.parametrize(("enabled", "wire_value"), [(True, 1), (False, 2)])
 async def test_rapid_pro_320_port_control_packets(
-    device, method_name, config_field, enabled, wire_value
+    device, method_name, config_fields, enabled, wire_value
 ):
     await getattr(device, method_name)(enabled)
 
@@ -149,4 +155,5 @@ async def test_rapid_pro_320_port_control_packets(
 
     config = dev_apl_comm_pb2.ConfigWrite()
     config.ParseFromString(packet.payload)
-    assert getattr(config, config_field) == wire_value
+    written = {f.name: v for f, v in config.ListFields()}
+    assert written == dict.fromkeys(config_fields, wire_value)
